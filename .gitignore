@@ -1,0 +1,7 @@
+.claude/
+CLAUDE.md
+.env
+*.pem
+*.key
+__pycache__/
+*.pyc
