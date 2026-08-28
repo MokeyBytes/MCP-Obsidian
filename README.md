@@ -1,5 +1,7 @@
 # Obsidian Vault MCP Server
 
+[![Test](https://github.com/MokeyBytes/MCP-Obsidian/actions/workflows/test.yml/badge.svg)](https://github.com/MokeyBytes/MCP-Obsidian/actions/workflows/test.yml)
+
 A [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that provides full programmatic access to an Obsidian vault through the [Local REST API](https://github.com/coddingtonbear/obsidian-local-rest-api) plugin. Runs as a Docker container and connects to Claude Desktop via stdio transport.
 
 ## Tools (35)
@@ -191,6 +193,7 @@ echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | python obsidian_server.p
 |----------|-------------|---------|
 | `OBSIDIAN_API_KEY` | Bearer token from the Local REST API plugin | *(required)* |
 | `OBSIDIAN_API_URL` | API base URL | `https://host.docker.internal:27124` |
+| `OBSIDIAN_TLS_VERIFY` | Verify the API certificate when set to `true`, `1`, `yes`, or `on` | `false` |
 
 ## Usage Examples
 
@@ -222,7 +225,15 @@ In Claude Desktop, you can ask:
 Claude Desktop  ->  MCP (stdio)  ->  Docker Container  ->  HTTPS  ->  Obsidian Local REST API  ->  Vault
 ```
 
-The container reaches the host machine via `host.docker.internal`. The Local REST API uses a self-signed certificate, so SSL verification is disabled in the HTTP client.
+The container reaches the host machine through `host.docker.internal`. The Local REST API normally uses a self-signed certificate, so certificate verification defaults to off. That default is only appropriate when the API stays on the same machine through `127.0.0.1` or `host.docker.internal`.
+
+Set `OBSIDIAN_TLS_VERIFY=true` when the API uses a certificate trusted by the container. Do not expose the Local REST API port to the public internet.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Troubleshooting
 
@@ -251,6 +262,7 @@ This is normal when launched manually without stdin attached. Claude Desktop pro
 
 - API key passed via environment variable, never hardcoded in source
 - Container runs as non-root user (`mcpuser`, UID 1000)
-- Local-only API access (not exposed to the internet)
+- Keep the Local REST API bound to the local machine
+- Certificate verification can be enabled with `OBSIDIAN_TLS_VERIFY=true`
 - Vault files remain on the host filesystem
 - Lock down config files: `chmod 600` on any file containing the API key

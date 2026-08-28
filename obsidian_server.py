@@ -4,6 +4,7 @@ import os
 import sys
 import json
 import logging
+from typing import Optional
 from urllib.parse import quote
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -32,13 +33,24 @@ VALID_OPERATIONS = ("append", "prepend", "replace")
 VALID_TARGET_TYPES = ("heading", "block", "frontmatter")
 
 
-def build_headers(content_type: str = "application/json", extra_headers: dict = {}) -> dict:
+def parse_tls_verify(value: str) -> bool:
+    """Return whether the HTTP client should verify the API certificate."""
+    return value.strip().lower() in {"true", "1", "yes", "on"}
+
+
+TLS_VERIFY = parse_tls_verify(os.environ.get("OBSIDIAN_TLS_VERIFY", "false"))
+
+
+def build_headers(
+    content_type: str = "application/json",
+    extra_headers: Optional[dict] = None,
+) -> dict:
     """Build request headers with API key authentication."""
     headers = {
         "Authorization": f"Bearer {OBSIDIAN_API_KEY}",
         "Content-Type": content_type,
     }
-    headers.update(extra_headers)
+    headers.update(extra_headers or {})
     return headers
 
 
@@ -74,31 +86,31 @@ async def make_request(
     endpoint: str,
     data: str = "",
     content_type: str = "application/json",
-    extra_headers: dict = {},
-    params: dict = {},
+    extra_headers: Optional[dict] = None,
+    params: Optional[dict] = None,
 ) -> str:
     """Make an HTTP request to the Obsidian Local REST API and return the response body."""
     url = f"{OBSIDIAN_API_URL}{endpoint}"
     headers = build_headers(content_type, extra_headers)
 
     try:
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, verify=False) as client:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, verify=TLS_VERIFY) as client:
             if method == "GET":
-                response = await client.get(url, headers=headers, params=params)
+                response = await client.get(url, headers=headers, params=params or {})
             elif method == "POST":
                 response = await client.post(
-                    url, headers=headers, content=data, params=params
+                    url, headers=headers, content=data, params=params or {}
                 )
             elif method == "PUT":
                 response = await client.put(
-                    url, headers=headers, content=data, params=params
+                    url, headers=headers, content=data, params=params or {}
                 )
             elif method == "PATCH":
                 response = await client.patch(
-                    url, headers=headers, content=data, params=params
+                    url, headers=headers, content=data, params=params or {}
                 )
             elif method == "DELETE":
-                response = await client.delete(url, headers=headers, params=params)
+                response = await client.delete(url, headers=headers, params=params or {})
             else:
                 return f"Unsupported HTTP method: {method}"
 
